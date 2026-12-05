@@ -240,17 +240,17 @@ const gsOver=()=>S.gs&&cfg.gsLim>0&&S.t>=cfg.gsLim;
 
 try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
 function mkWav(n){
-  const sr=22050,on=.2,per=.28,len=Math.round(sr*per*n),buf=new ArrayBuffer(44+len*2),v=new DataView(buf);
+  const sr=22050,on=.35,per=.45,len=Math.round(sr*per*n),buf=new ArrayBuffer(44+len*2),v=new DataView(buf);
   const ws=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};
   ws(0,'RIFF');v.setUint32(4,36+len*2,true);ws(8,'WAVE');ws(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
   v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);ws(36,'data');v.setUint32(40,len*2,true);
   for(let i=0;i<len;i++){const t=i/sr,k=t%per;let x=0;
-    if(k<on){const env=Math.min(1,k*300,(on-k)*300);x=(Math.sin(2*Math.PI*880*t)>=0?1:-1)*.4*env}
+    if(k<on){const env=Math.min(1,k*300,(on-k)*300);x=(Math.sin(2*Math.PI*1100*t)>=0?1:-1)*.98*env}
     v.setInt16(44+i*2,Math.round(x*32767),true)}
   return URL.createObjectURL(new Blob([buf],{type:'audio/wav'}));
 }
 const AUD={};
-try{for(const n of [1,2,3]){const a=new Audio(mkWav(n));a.preload='auto';a.setAttribute('playsinline','');AUD[n]=a}}catch(e){}
+try{for(const n of [1,2,3]){const a=new Audio(mkWav(n));a.preload='auto';a.volume=1;a.setAttribute('playsinline','');AUD[n]=a}}catch(e){}
 let unlocked=false;
 function unlockAudio(){
   if(unlocked)return;unlocked=true;
@@ -260,14 +260,14 @@ function unlockAudio(){
 function beep(n){
   if(!cfg.snd)return;
   const a=AUD[n];
-  if(a){try{a.muted=false;a.currentTime=0;const p=a.play();if(p&&p.catch)p.catch(()=>webBeep(n));return}catch(e){}}
+  if(a){try{a.muted=false;a.volume=1;a.currentTime=0;const p=a.play();if(p&&p.catch)p.catch(()=>webBeep(n));return}catch(e){}}
   webBeep(n);
 }
 function webBeep(n){
   try{ac=ac||new AudioContext();if(ac.state!=='running')ac.resume();
-    for(let k=0;k<n;k++){const o=ac.createOscillator(),g=ac.createGain(),t0=ac.currentTime+k*.28;
-      o.type='square';o.frequency.value=880;g.gain.setValueAtTime(.12,t0);g.gain.setValueAtTime(0,t0+.2);
-      o.connect(g).connect(ac.destination);o.start(t0);o.stop(t0+.22)}}catch(e){}
+    for(let k=0;k<n;k++){const o=ac.createOscillator(),g=ac.createGain(),t0=ac.currentTime+k*.45;
+      o.type='square';o.frequency.value=1100;g.gain.setValueAtTime(1,t0);g.gain.setValueAtTime(0,t0+.35);
+      o.connect(g).connect(ac.destination);o.start(t0);o.stop(t0+.37)}}catch(e){}
 }
 function finish(who,why){S.done={who,why};S.run=false;S.o=null;beep(3)}
 function award(who,k){
