@@ -194,7 +194,7 @@ body.osk .brand img{width:clamp(60px,18vh,140px)}
     <select id="fd"><option value="60">1:00</option><option value="90">1:30</option><option value="120">2:00</option><option value="180">3:00</option><option value="240">4:00 (senioři IJF)</option><option value="300">5:00</option></select>
     <label for="fg">Golden score</label>
     <select id="fg"><option value="30">0:30</option><option value="60">1:00 (pak hantei)</option><option value="90">1:30</option><option value="120">2:00</option><option value="180">3:00</option><option value="0">Bez limitu (IJF)</option></select>
-    <label class="chk"><input type="checkbox" id="fsnd"> Zvukový signál</label>
+    <label class="chk"><input type="checkbox" id="fsnd"> Zvukový signál <button type="button" id="tst" style="margin-left:auto;border:0;background:#2a2c31;color:var(--ink);padding:0 14px">Test zvuku</button></label>
     <div class="row"><button type="button" id="setX">Zrušit</button><button type="submit" class="pri">Uložit</button></div>
     <p>Pravidla IJF 2025: osaekomi 5 s yuko, 10 s waza-ari, 20 s ippon. 2× waza-ari = ippon. 3× shido = hansoku-make. V golden score rozhoduje první skóre, osaekomi končí yukem po 5 s. Když golden score s limitem skončí bez skóre, vítěze určí rozhodčí (hantei). Klávesy: mezerník Hajime/Mate, T Toketa, Z Zpět.</p>
   </form>
@@ -238,9 +238,33 @@ const pad=n=>String(n).padStart(2,'0');
 const fmt=t=>{const s=!S.gs?Math.ceil(t-1e-6):cfg.gsLim?Math.max(0,Math.ceil(cfg.gsLim-t-1e-6)):Math.floor(t);return Math.floor(s/60)+':'+pad(s%60)};
 const gsOver=()=>S.gs&&cfg.gsLim>0&&S.t>=cfg.gsLim;
 
+try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+function mkWav(n){
+  const sr=22050,on=.2,per=.28,len=Math.round(sr*per*n),buf=new ArrayBuffer(44+len*2),v=new DataView(buf);
+  const ws=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};
+  ws(0,'RIFF');v.setUint32(4,36+len*2,true);ws(8,'WAVE');ws(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+  v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);ws(36,'data');v.setUint32(40,len*2,true);
+  for(let i=0;i<len;i++){const t=i/sr,k=t%per;let x=0;
+    if(k<on){const env=Math.min(1,k*300,(on-k)*300);x=(Math.sin(2*Math.PI*880*t)>=0?1:-1)*.4*env}
+    v.setInt16(44+i*2,Math.round(x*32767),true)}
+  return URL.createObjectURL(new Blob([buf],{type:'audio/wav'}));
+}
+const AUD={};
+try{for(const n of [1,2,3]){const a=new Audio(mkWav(n));a.preload='auto';a.setAttribute('playsinline','');AUD[n]=a}}catch(e){}
+let unlocked=false;
+function unlockAudio(){
+  if(unlocked)return;unlocked=true;
+  for(const a of Object.values(AUD)){try{a.muted=true;const p=a.play();
+    if(p&&p.then)p.then(()=>{a.pause();a.currentTime=0;a.muted=false}).catch(()=>{a.muted=false;unlocked=false});else{a.pause();a.muted=false}}catch(e){a.muted=false}}
+}
 function beep(n){
   if(!cfg.snd)return;
-  try{ac=ac||new AudioContext();
+  const a=AUD[n];
+  if(a){try{a.muted=false;a.currentTime=0;const p=a.play();if(p&&p.catch)p.catch(()=>webBeep(n));return}catch(e){}}
+  webBeep(n);
+}
+function webBeep(n){
+  try{ac=ac||new AudioContext();if(ac.state!=='running')ac.resume();
     for(let k=0;k<n;k++){const o=ac.createOscillator(),g=ac.createGain(),t0=ac.currentTime+k*.28;
       o.type='square';o.frequency.value=880;g.gain.setValueAtTime(.12,t0);g.gain.setValueAtTime(0,t0+.2);
       o.connect(g).connect(ac.destination);o.start(t0);o.stop(t0+.22)}}catch(e){}
@@ -384,6 +408,7 @@ function openSet(){
   $('setO').classList.add('on');
 }
 $('se').addEventListener('click',openSet);
+$('tst').addEventListener('click',e=>{e.preventDefault();const o=cfg.snd;cfg.snd=true;beep(2);cfg.snd=o});
 $('setX').addEventListener('click',()=>$('setO').classList.remove('on'));
 $('setF').addEventListener('submit',e=>{
   e.preventDefault();
@@ -396,6 +421,7 @@ $('setF').addEventListener('submit',e=>{
 });
 let wl=null;
 document.addEventListener('pointerdown',()=>{
+  unlockAudio();
   try{ac=ac||new AudioContext();if(ac.state==='suspended')ac.resume()}catch(e){}
   try{if(!wl&&navigator.wakeLock)navigator.wakeLock.request('screen').then(l=>{wl=l;l.addEventListener('release',()=>wl=null)}).catch(()=>{})}catch(e){}
 });
