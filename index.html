@@ -223,7 +223,7 @@ body.swap{grid-template-areas:"b c w" "t t t"}
     <label class="chk"><input type="checkbox" id="fq"> Fronta zápasů (předem zadané dvojice)</label>
     <div class="row"><button type="button" id="setX">Zrušit</button><button type="submit" class="pri">Uložit</button></div>
     <p>Pravidla IJF 2025: osaekomi 5 s yuko, 10 s waza-ari, 20 s ippon. 2× waza-ari = ippon. 3× shido = hansoku-make. V golden score rozhoduje první skóre, osaekomi končí yukem po 5 s. Když golden score s limitem skončí bez skóre, vítěze určí rozhodčí (hantei). Klávesy: mezerník Hajime/Mate, T Toketa, Z Zpět.</p>
-    <p style="font-size:13px;opacity:.7">Verze 10 · 5. 12. 2026</p>
+    <p style="font-size:13px;opacity:.7">Verze 11 · 5. 12. 2026</p>
   </form>
 </div>
 
@@ -239,7 +239,7 @@ body.swap{grid-template-areas:"b c w" "t t t"}
 <div class="ov" id="histO" role="dialog" aria-modal="true" aria-labelledby="histH">
   <div class="box">
     <h2 id="histH">Historie zápasů</h2>
-    <ol class="hl" id="hl"></ol>
+    <ol class="hl" id="hl" reversed></ol>
     <textarea class="ta" id="hcp" readonly hidden></textarea>
     <div class="row"><button id="hc">Kopírovat</button><button id="hd">Smazat vše</button><button class="pri" id="hx">Zavřít</button></div>
   </div>
