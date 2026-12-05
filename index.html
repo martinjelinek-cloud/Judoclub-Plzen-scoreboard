@@ -249,8 +249,31 @@ function mkWav(n){
     v.setInt16(44+i*2,Math.round(x*32767),true)}
   return URL.createObjectURL(new Blob([buf],{type:'audio/wav'}));
 }
+function wavUrl(f){
+  const sr=22050,len=f.length,buf=new ArrayBuffer(44+len*2),v=new DataView(buf);
+  const ws=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};
+  ws(0,'RIFF');v.setUint32(4,36+len*2,true);ws(8,'WAVE');ws(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+  v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);ws(36,'data');v.setUint32(40,len*2,true);
+  for(let i=0;i<len;i++)v.setInt16(44+i*2,Math.round(Math.max(-1,Math.min(1,f[i]))*32767),true);
+  return URL.createObjectURL(new Blob([buf],{type:'audio/wav'}));
+}
+function mkFanfare(){
+  // vítězná fanfára ~3,3 s: rychlý nástup, pak držený závěrečný akord
+  const sr=22050,seq=[[392,.13],[523,.13],[659,.13],[784,.3],[659,.13],[784,.5]],fin=1.7;
+  const total=seq.reduce((a,b)=>a+b[1],0)+fin,f=new Float32Array(Math.round(sr*total));
+  const brass=(fr,t)=>Math.sin(2*Math.PI*fr*t)+.5*Math.sin(4*Math.PI*fr*t)+.33*Math.sin(6*Math.PI*fr*t)+.25*Math.sin(8*Math.PI*fr*t);
+  let st=0;
+  for(const [fr,d] of seq){const s0=Math.round(st*sr),n=Math.round(d*sr);
+    for(let i=0;i<n;i++){const t=i/sr,env=Math.min(1,t*120,(d-.02-t)*80);if(env>0)f[s0+i]+=brass(fr,t)*env}st+=d}
+  const s0=Math.round(st*sr),n=f.length-s0;
+  for(let i=0;i<n;i++){const t=i/sr,env=Math.min(1,t*60)*Math.min(1,(fin-t)*1.6),vib=1+.006*Math.sin(2*Math.PI*5.5*t);
+    f[s0+i]+=(brass(1047*vib,t)+.8*brass(784*vib,t)+.7*brass(659*vib,t))*.6*Math.max(0,env)}
+  let pk=0;for(const x of f)pk=Math.max(pk,Math.abs(x));
+  for(let i=0;i<f.length;i++)f[i]=f[i]/pk*.45;
+  return wavUrl(f);
+}
 const AUD={};
-try{for(const n of [1,2,3]){const a=new Audio(mkWav(n));a.preload='auto';a.volume=1;a.setAttribute('playsinline','');AUD[n]=a}}catch(e){}
+try{for(const n of [1,2,3,'f']){const a=new Audio(n==='f'?mkFanfare():mkWav(n));a.preload='auto';a.volume=1;a.setAttribute('playsinline','');AUD[n]=a}}catch(e){}
 let unlocked=false;
 function unlockAudio(){
   if(unlocked)return;unlocked=true;
@@ -264,23 +287,25 @@ function beep(n){
   webBeep(n);
 }
 function webBeep(n){
+  if(n==='f')n=4;
   try{ac=ac||new AudioContext();if(ac.state!=='running')ac.resume();
     for(let k=0;k<n;k++){const o=ac.createOscillator(),g=ac.createGain(),t0=ac.currentTime+k*.28;
       o.type='square';o.frequency.value=880;g.gain.setValueAtTime(.12,t0);g.gain.setValueAtTime(0,t0+.2);
       o.connect(g).connect(ac.destination);o.start(t0);o.stop(t0+.22)}}catch(e){}
 }
-function finish(who,why){S.done={who,why};S.run=false;S.o=null;beep(3)}
+function finish(who,why,snd){S.done={who,why};S.run=false;S.o=null;if(snd==='f')beep('f');else if(snd!==0)beep(3)}
 function award(who,k){
   const c=S[who];c[k]++;
-  if(c.i)finish(who,'Ippon');
-  else if(c.wa>=2)finish(who,'Waza-ari awasete ippon');
+  if(c.i)finish(who,'Ippon','f');
+  else if(c.wa>=2)finish(who,'Waza-ari awasete ippon','f');
   else if(S.gs)finish(who,'Golden score – '+LN[k]);
 }
 function endReg(){
+  beep(2);
   const w=S.w,b=S.b;
-  if(w.wa!==b.wa)finish(w.wa>b.wa?'w':'b','Waza-ari ('+w.wa+':'+b.wa+')');
-  else if(w.y!==b.y)finish(w.y>b.y?'w':'b','Yuko ('+w.y+':'+b.y+')');
-  else{S.gs=true;S.t=0;S.run=false;beep(2)}
+  if(w.wa!==b.wa)finish(w.wa>b.wa?'w':'b','Waza-ari ('+w.wa+':'+b.wa+')',0);
+  else if(w.y!==b.y)finish(w.y>b.y?'w':'b','Yuko ('+w.y+':'+b.y+')',0);
+  else{S.gs=true;S.t=0;S.run=false}
 }
 function toketa(noSnap){
   if(!S.o)return;
@@ -368,7 +393,7 @@ function loop(now){
   const dt=Math.min((now-last)/1000,.5);last=now;
   if(!S.done&&S.run){
     if(S.gs){if(!gsOver()){S.t+=dt;if(gsOver()){S.t=cfg.gsLim;if(!S.o){S.run=false;S.hantei=true;beep(2)}}}}
-    else if(S.t>0){S.t-=dt;if(S.t<=0){S.t=0;if(!S.o){S.run=false;beep(2);endReg()}}}
+    else if(S.t>0){S.t-=dt;if(S.t<=0){S.t=0;if(!S.o){S.run=false;endReg()}}}
     if(S.o){
       S.o.t+=dt;const t=S.o.t,c=S[S.o.who];
       if((S.gs&&t>=5)||t>=20||(c.wa>=1&&t>=10))toketa(true);
