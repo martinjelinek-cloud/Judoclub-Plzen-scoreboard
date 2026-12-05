@@ -197,6 +197,7 @@ body.osk .brand img{width:clamp(60px,18vh,140px)}
     <label class="chk"><input type="checkbox" id="fsnd"> Zvukový signál <button type="button" id="tst" style="margin-left:auto;border:0;background:#2a2c31;color:var(--ink);padding:0 14px">Test zvuku</button></label>
     <div class="row"><button type="button" id="setX">Zrušit</button><button type="submit" class="pri">Uložit</button></div>
     <p>Pravidla IJF 2025: osaekomi 5 s yuko, 10 s waza-ari, 20 s ippon. 2× waza-ari = ippon. 3× shido = hansoku-make. V golden score rozhoduje první skóre, osaekomi končí yukem po 5 s. Když golden score s limitem skončí bez skóre, vítěze určí rozhodčí (hantei). Klávesy: mezerník Hajime/Mate, T Toketa, Z Zpět.</p>
+    <p style="font-size:13px;opacity:.7">Verze 8 · 5. 12. 2026</p>
   </form>
 </div>
 
@@ -468,7 +469,12 @@ brand();render();requestAnimationFrame(loop);
 }
 </script>
 <script>
-if('serviceWorker' in navigator&&location.protocol.startsWith('http')){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
+if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
+  const had=!!navigator.serviceWorker.controller;let rl=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!rl){rl=true;location.reload()}});
+  addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{}));
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>{})});
+}
 </script>
 </body>
 </html>
